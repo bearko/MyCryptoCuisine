@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# scripts/sync-assets.mjs が vendor/mycryptoheroes から作るもの
+public/mch/
+src/generated/
+.wrangler/

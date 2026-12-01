@@ -1,0 +1,29 @@
+{
+  "name": "mycryptocuisine",
+  "version": "0.1.0",
+  "description": "料理の精霊を育てて掛け合わせ、時代と国をめぐって料理勝負をするブラウザゲーム（My Crypto Heroes の非公式二次創作）",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "sync-assets": "node scripts/sync-assets.mjs",
+    "predev": "node scripts/sync-assets.mjs",
+    "dev": "vite --host",
+    "prebuild": "node scripts/sync-assets.mjs",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host",
+    "pretest": "node scripts/sync-assets.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@fontsource/dotgothic16": "^5.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.1",
+    "world-atlas": "^2.0.2",
+    "topojson-client": "^3.1.0",
+    "@types/topojson-client": "^3.1.5",
+    "@types/node": "^22.10.0"
+  }
+}
