@@ -32,16 +32,18 @@ export interface LineDef {
   taste: number;
   craft: number;
   speed: number;
+  /** 得意な調理手法（操作の判定がゆるくなる） */
+  fav: string;
 }
 
 export const LINES: Record<LineId, LineDef> = {
-  pancake: { id: 'pancake', name: 'パンケーキ', beast: '狐', course: 'dessert', native: ['sweet', 'texture'], taste: 28, craft: 30, speed: 26 },
-  ramen: { id: 'ramen', name: 'ラーメン', beast: '龍', course: 'main', native: ['umami', 'aroma'], taste: 33, craft: 26, speed: 20 },
-  burger: { id: 'burger', name: 'ハンバーガー', beast: '牛', course: 'main', native: ['umami', 'texture'], taste: 35, craft: 23, speed: 16 },
-  sushi: { id: 'sushi', name: 'お寿司', beast: '大蛇', course: 'starter', native: ['umami', 'look'], taste: 27, craft: 32, speed: 24 },
-  bento: { id: 'bento', name: 'お花見弁当', beast: '猿', course: 'starter', native: ['look', 'keep'], taste: 26, craft: 31, speed: 28 },
-  cake: { id: 'cake', name: 'いちごケーキ', beast: '鶏', course: 'dessert', native: ['sweet', 'look'], taste: 29, craft: 30, speed: 22 },
-  sweets: { id: 'sweets', name: 'スイーツ', beast: '亀', course: 'dessert', native: ['sweet', 'sour'], taste: 30, craft: 29, speed: 18 },
+  pancake: { id: 'pancake', fav: 'yaku', name: 'パンケーキ', beast: '狐', course: 'dessert', native: ['sweet', 'texture'], taste: 28, craft: 30, speed: 26 },
+  ramen: { id: 'ramen', fav: 'itameru', name: 'ラーメン', beast: '龍', course: 'main', native: ['umami', 'aroma'], taste: 33, craft: 26, speed: 20 },
+  burger: { id: 'burger', fav: 'ageru', name: 'ハンバーガー', beast: '牛', course: 'main', native: ['umami', 'texture'], taste: 35, craft: 23, speed: 16 },
+  sushi: { id: 'sushi', fav: 'moritsuke', name: 'お寿司', beast: '大蛇', course: 'starter', native: ['umami', 'look'], taste: 27, craft: 32, speed: 24 },
+  bento: { id: 'bento', fav: 'aeru', name: 'お花見弁当', beast: '猿', course: 'starter', native: ['look', 'keep'], taste: 26, craft: 31, speed: 28 },
+  cake: { id: 'cake', fav: 'musu', name: 'いちごケーキ', beast: '鶏', course: 'dessert', native: ['sweet', 'look'], taste: 29, craft: 30, speed: 22 },
+  sweets: { id: 'sweets', fav: 'niru', name: 'スイーツ', beast: '亀', course: 'dessert', native: ['sweet', 'sour'], taste: 30, craft: 29, speed: 18 },
 };
 export const LINE_IDS = Object.keys(LINES) as LineId[];
 
@@ -89,17 +91,23 @@ export interface IngredientDef {
   /** 絵：public/items/<id>.png、マイクリの絵がある素材は catalog.itemArt */
   mch?: boolean;
   tip?: string;
+  /** 市場での値段の目安（GUM） */
+  price?: number;
+  /** 質ごとの見た目の様子（上物・並・いまいち）と、見分け方のコツ */
+  cues?: { 3: string; 2: string; 1: string; howto: string };
+  /** 質ごとの絵がある（public/items/q/<id>_<質>.png） */
+  qArt?: boolean;
 }
 
 export const INGREDIENTS: Record<string, IngredientDef> = {
   flour: { id: 'flour', name: '小麦粉', trait: 'texture', stage: 0 },
   salt: { id: 'salt', name: '塩', trait: 'keep', stage: 0 },
   // 1 朝鮮王朝の宮廷
-  rice: { id: 'rice', name: '米', trait: 'texture', stage: 1, tip: '米は朝鮮半島の食卓の中心。宮廷では季節の粥も作られた。' },
-  pinenut: { id: 'pinenut', name: '松の実', trait: 'aroma', stage: 1, tip: '松の実は、朝鮮半島で粥や菓子に使われてきた。' },
-  ginseng: { id: 'ginseng', name: '高麗人参', trait: 'keep', stage: 1, tip: '高麗人参は、昔から滋養の食材として珍重された。' },
-  pear: { id: 'pear', name: '梨', trait: 'sweet', stage: 1, mch: true, tip: '朝鮮半島の梨は、大きくてみずみずしい実で知られる。' },
-  honey: { id: 'honey', name: 'ハチミツ', trait: 'sweet', stage: 1, mch: true, tip: 'ハチミツは、甘い菓子や薬膳に使われた。' },
+  rice: { id: 'rice', name: '米', trait: 'texture', stage: 1, tip: '米は朝鮮半島の食卓の中心。宮廷では季節の粥も作られた。', qArt: true, cues: { 3: '粒がそろって透きとおり、割れが少ない', 2: 'ところどころ割れた粒がある', 1: '黄ばんでいて、割れや粉が多い', howto: '米は、粒がそろって透明感があり、割れや欠けが少ないものが良い。' } },
+  pinenut: { id: 'pinenut', name: '松の実', trait: 'aroma', stage: 1, tip: '松の実は、朝鮮半島で粥や菓子に使われてきた。', qArt: true, cues: { 3: '粒が大きくそろい、明るい色でつやがある', 2: '大きさが少し不ぞろい', 1: 'しなびて黒ずんだ粒がまじる', howto: '松の実は、粒が大きくそろい、黒ずみのないものを選ぶ。古くなると油が傷んで色が濃くなる。' } },
+  ginseng: { id: 'ginseng', name: '高麗人参', trait: 'keep', stage: 1, tip: '高麗人参は、昔から滋養の食材として珍重された。', qArt: true, cues: { 3: '根が太くて重く、葉も青々としている', 2: '根がやや細く、色が薄い', 1: '根がやせて乾き、葉が黄色くしおれている', howto: '高麗人参は、根が太くて重みがあり、形のしっかりしたものが良いとされる。' } },
+  pear: { id: 'pear', name: '梨', trait: 'sweet', stage: 1, mch: true, tip: '朝鮮半島の梨は、大きくてみずみずしい実で知られる。', qArt: true, cues: { 3: 'ずっしり重く、皮に張りとつやがある', 2: 'つやが少し足りず、小さな傷がある', 1: 'やわらかく、茶色い傷みがある', howto: '梨は、ずっしり重く、皮に張りがあるものがみずみずしい。' } },
+  honey: { id: 'honey', name: 'ハチミツ', trait: 'sweet', stage: 1, mch: true, tip: 'ハチミツは、甘い菓子や薬膳に使われた。', qArt: true, cues: { 3: 'とろりと濃く、瓶いっぱいに澄んでいる', 2: '色が薄く、少し濁っている', 1: '白っぽく水っぽい', howto: 'ハチミツは、とろりと濃いものが良い。水分が多いと発酵しやすい。' } },
   // 2 大航海時代のポルトガル
   chili: { id: 'chili', name: '唐辛子', trait: 'spicy', stage: 2, tip: '唐辛子は中南米が原産。大航海の船でヨーロッパやアジアへ広まった。' },
   pepper: { id: 'pepper', name: '胡椒', trait: 'spicy', stage: 2, tip: '胡椒はインドなどから運ばれ、高値で取り引きされた香辛料。' },
@@ -300,5 +308,37 @@ export const START = {
   techs: ['yaku', 'niru'],
   recipes: ['r_pancake'],
   tools: ['t_pot'],
+  /** はじめの素材（質は並） */
   items: { flour: 2, salt: 1 } as Record<string, number>,
+  money: 60,
+};
+
+// ---------------------------------------------------------------- 素材の質と調理の出来ばえ
+export type Quality = 1 | 2 | 3;
+export const QUALITY: Record<Quality, { name: string; mult: number }> = {
+  3: { name: '上物', mult: 1.15 },
+  2: { name: '並', mult: 1.0 },
+  1: { name: 'いまいち', mult: 0.85 },
+};
+
+export type Grade = 'perfect' | 'good' | 'normal' | 'miss';
+export const GRADES: Record<Grade, { name: string; mult: number }> = {
+  perfect: { name: '完璧', mult: 1.2 },
+  good: { name: '上手', mult: 1.1 },
+  normal: { name: 'ふつう', mult: 1.0 },
+  miss: { name: '失敗', mult: 0.85 },
+};
+
+// ---------------------------------------------------------------- 市場とかご
+export const ECONOMY = {
+  /** かごに入る数（大きくするたびに次へ） */
+  basket: [6, 9, 12, 15],
+  /** かごを次の大きさにする値段（GUM） */
+  basketPrice: [150, 400, 900],
+  /** 市場に並ぶ品の数 */
+  lots: 10,
+  /** 地元の素材の値段の目安 */
+  localPrice: 8,
+  /** 基本の素材（小麦粉・塩）はいつでも並の品をこの値段で買える */
+  basicPrice: 3,
 };

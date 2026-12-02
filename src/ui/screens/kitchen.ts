@@ -3,12 +3,13 @@
 import { INGREDIENTS, LINES, RECIPES, stageOf, TECHS, TOOLS, TRAITS, type StageId, type TraitId } from '../../game/data';
 import {
   BREED_LEVEL, breed, canBreed, canCook, childBonus, childRank, cook, defaultChildTechs, defaultChildTraits, MAX_TECHS,
-  MAX_TRAITS, monsterById, recordsFor, teach, type Monster,
+  MAX_TRAITS, monsterById, parseKey, recordsFor, teach, type Monster,
 } from '../../game/rules';
 import { itemTile, monsterCard, monsterName, register, section, techLabel, topBar, traitChip, type App, type Route } from '../app';
 import { dishImg, monsterImg, rarityName } from '../assets';
 import { se } from '../audio';
 import { h, img, modal, mount, toast, wait } from '../dom';
+import { learnedView } from './battle';
 
 type Tab = 'cook' | 'breed' | 'teach';
 
@@ -34,8 +35,9 @@ function cookView(app: App, at: StageId | null) {
   const draw = () => {
     const err = canCook(s, recipe, tool, chosen);
     const line = RECIPES[recipe].line;
-    const traits = [...new Set<TraitId>([LINES[line].native[0], ...chosen.map((i) => INGREDIENTS[i].trait), TOOLS[tool].trait])].slice(0, MAX_TRAITS);
-    const recs = at ? recordsFor(s, at, chosen) : [];
+    const ids = chosen.map((k) => parseKey(k).id);
+    const traits = [...new Set<TraitId>([LINES[line].native[0], ...ids.map((i) => INGREDIENTS[i].trait), TOOLS[tool].trait])].slice(0, MAX_TRAITS);
+    const recs = at ? recordsFor(s, at, ids) : [];
     wrap.replaceChildren(
       section('レシピ', h('div', { class: 'recipes' }, s.recipes.map((id) => {
         const rc = RECIPES[id];
@@ -46,7 +48,7 @@ function cookView(app: App, at: StageId | null) {
       section(`素材を 2 つ（${chosen.length}/2）`,
         h('div', { class: 'items' }, Object.keys(s.items).filter((i) => s.items[i] > 0).map((i) => {
           const n = chosen.filter((x) => x === i).length;
-          return itemTile(i, s.items[i] - n, {
+          return itemTile(s, i, s.items[i] - n, {
             selected: n > 0, onclick: () => {
               if (n > 0 && (chosen.length >= 2 || s.items[i] - n <= 0)) chosen.splice(chosen.indexOf(i), 1);
               else if (chosen.length < 2 && s.items[i] - n > 0) chosen.push(i);
@@ -55,7 +57,7 @@ function cookView(app: App, at: StageId | null) {
             },
           });
         })),
-        Object.values(s.items).every((n) => n <= 0) ? h('p', { class: 'small' }, '素材がありません。野生の料理人との勝負で手に入ります。') : null,
+        Object.values(s.items).every((n) => n <= 0) ? h('p', { class: 'small' }, '素材がありません。朝の市場で仕入れられます。') : null,
       ),
       h('section', { class: 'panel preview' },
         h('h3', null, 'できあがり'),
@@ -69,6 +71,8 @@ function cookView(app: App, at: StageId | null) {
             se('cook');
             await reveal(res.monster);
             for (const rec of res.records) modal(h('h3', null, `伝来の記録「${rec.title}」`), h('p', null, rec.text), h('p', { class: 'up' }, '記録の力で、レベルが 2 上がった状態で生まれた。'));
+            if (res.learned.length) modal(...learnedView(res.learned));
+            if (res.monster.bonus) toast(`上物の素材のおかげで、素質 +${res.monster.bonus}% で生まれた`);
             chosen.length = 0;
             draw();
           },

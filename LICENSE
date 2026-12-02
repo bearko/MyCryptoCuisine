@@ -36,6 +36,8 @@ The following are NOT covered by this license:
   were generated with PixelLab for this fan work. The monsters used My Crypto
   Heroes animal extensions as style references, so they are treated as part of
   the fan work under the same guideline, not as MIT-licensed material.
+  The quality variants of the pear and honey (public/items/q/pear_*.png,
+  honey_*.png) are edits of My Crypto Heroes extension art.
 
 この MIT ライセンスの対象は、このリポジトリのソースコードと文書だけです。
 次のものは対象外です。
@@ -48,4 +50,6 @@ The following are NOT covered by this license:
 - 料理モンスターの絵（public/monsters/）と素材・器具の絵（public/items/）。
   このファン制作のために PixelLab で生成したもので、料理モンスターは MCH の動物の
   エクステンションを画風の参考にしているため、MIT の対象にせず、同じガイドラインに
-  沿ったファン制作の一部として扱います。
+  沿ったファン制作の一部として扱います。梨とハチミツの質ごとの絵
+  （public/items/q/pear_*.png、honey_*.png）は、MCH のエクステンションの絵を
+  手直ししたものです。

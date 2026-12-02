@@ -19,14 +19,17 @@ describe('自動プレイ', () => {
     let clears = 0;
     const totals: number[] = [];
     const per: number[][] = [];
+    const days: number[] = [];
     for (let s = 1; s <= runs; s++) {
       const r = autoplay(newSave(), mulberry32(s), 800);
+      days.push(r.days);
       if (r.cleared.length === 6) { clears++; totals.push(r.battles); }
       per.push(r.perStage);
     }
     totals.sort((a, b) => a - b);
     const avgStage = [0, 1, 2, 3, 4, 5].map((i) => Math.round(per.reduce((s, p) => s + (p[i] ?? 0), 0) / runs));
-    process.stdout.write(`clear ${clears}/${runs}, battles median ${totals[Math.floor(totals.length / 2)]}, per stage ${avgStage.join(" / ")}\n`);
+    days.sort((a, b) => a - b);
+    process.stdout.write(`clear ${clears}/${runs}, battles median ${totals[Math.floor(totals.length / 2)]}, days median ${days[Math.floor(days.length / 2)]}, per stage ${avgStage.join(' / ')}\n`);
     expect(clears).toBeGreaterThanOrEqual(runs * 0.9);
   });
 });

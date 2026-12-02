@@ -76,7 +76,8 @@ register('map', (app: App) => {
   const s = app.save;
   const cards = STAGES.map((st) => {
     const done = s.cleared.includes(st.id);
-    return h('button', { class: `stage-card${done ? ' done' : ''}`, onclick: () => app.go({ name: 'stage', id: st.id }), style: `--bg:url(${bgImg(st.bg)})` },
+    const here = s.at === st.id;
+    return h('button', { class: `stage-card${done ? ' done' : ''}${here ? ' here' : ''}`, onclick: () => app.go({ name: 'stage', id: st.id }), style: `--bg:url(${bgImg(st.bg)})` },
       h('span', { class: 'sc-no' }, st.id),
       img(heroImg(st.boss.heroId), 'px hero'),
       h('span', { class: 'sc-body' },
@@ -85,12 +86,13 @@ register('map', (app: App) => {
         h('span', { class: 'sc-boss' }, `${st.boss.name}`, h('span', { class: 'sc-diff' }, '難しさ ', rankStars(Math.min(5, st.id <= 2 ? st.id : st.id - 1)))),
       ),
       done ? h('span', { class: 'sc-clear' }, '制覇') : null,
+      here ? h('span', { class: 'sc-here' }, 'いまここ') : null,
     );
   });
   mount(app.root,
-    topBar('世界地図', `制覇 ${s.cleared.length} / 6`, () => app.go({ name: 'title' })),
+    topBar('世界地図', `制覇 ${s.cleared.length} / 6・${s.day} 日目・${s.money} GUM`, () => app.go({ name: 'title' })),
     h('div', { class: 'map-wrap' }, worldMap(app)),
-    h('p', { class: 'lead-text' }, 'どの時代・どの国から回ってもかまいません。番号は難しさの順の目安です。'),
+    h('p', { class: 'lead-text' }, 'どの時代・どの国から回ってもかまいません。番号は難しさの順の目安です。別の土地へ移ると、着いた日の朝からはじまります。'),
     h('div', { class: 'stage-list' }, cards),
     h('div', { class: 'row foot' },
       h('button', { class: 'btn ghost', onclick: () => app.go({ name: 'party', back: { name: 'map' } }) }, '仲間'),

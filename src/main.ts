@@ -6,6 +6,7 @@ import { loadSave } from './ui/store';
 import './ui/screens/title';
 import './ui/screens/map';
 import './ui/screens/stage';
+import './ui/screens/market';
 import './ui/screens/battle';
 import './ui/screens/boss';
 import './ui/screens/kitchen';
