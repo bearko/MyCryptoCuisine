@@ -1,8 +1,8 @@
 // 画面の切りかえと、どの画面からも使う部品。
 
-import { COURSES, INGREDIENTS, LINES, TECHS, TRAITS, type TraitId } from '../game/data';
-import { expNeed, levelCap, stat, type Monster, type Save } from '../game/rules';
-import { dishName, itemImg, monsterImg, rarityName } from './assets';
+import { COURSES, INGREDIENTS, LINES, QUALITY, TECHS, TRAITS, type Quality, type TraitId } from '../game/data';
+import { expNeed, knowsQuality, levelCap, parseKey, stat, type Monster, type Save } from '../game/rules';
+import { dishName, itemImg, itemQClass, monsterImg, rarityName } from './assets';
 import { setSound, soundOn } from './audio';
 import { h, img } from './dom';
 import { persist } from './store';
@@ -12,6 +12,7 @@ export type Route =
   | { name: 'intro' }
   | { name: 'map' }
   | { name: 'stage'; id: number }
+  | { name: 'market'; id: number }
   | { name: 'battle'; id: number }
   | { name: 'boss'; id: number }
   | { name: 'kitchen'; id: number | null; tab?: 'cook' | 'breed' | 'teach' }
@@ -104,14 +105,23 @@ export function techLabel(id: string) {
   return `${t.name}（${t.stat === 'taste' ? '味' : '技'}×${t.power.toFixed(2)}）`;
 }
 
-export function itemTile(id: string, count: number | null, opts: { onclick?: () => void; selected?: boolean; dim?: boolean } = {}) {
+/** かごの素材の札。key は「素材 ID@質」。見分け方を知らない素材は質を「？」で出す。 */
+export function itemTile(save: Save, key: string, count: number | null, opts: { onclick?: () => void; selected?: boolean; dim?: boolean; likes?: TraitId[]; dislikes?: TraitId[] } = {}) {
+  const { id, q } = parseKey(key);
   const def = INGREDIENTS[id];
+  const known = knowsQuality(save, id);
+  const mark = opts.likes?.includes(def.trait) ? ' like' : opts.dislikes?.includes(def.trait) ? ' dislike' : '';
   return h('button', { class: `item${opts.selected ? ' sel' : ''}${opts.dim ? ' dim' : ''}`, onclick: opts.onclick, type: 'button' },
-    img(itemImg(id), 'px'),
+    img(itemImg(id, q), `px${itemQClass(id, q)}`),
     h('span', { class: 'item-name' }, def.name),
     count !== null ? h('span', { class: 'item-count' }, `×${count}`) : null,
-    h('span', { class: 'item-trait', style: `--c:${TRAITS[def.trait].color}` }, TRAITS[def.trait].name),
+    qualityBadge(q, known),
+    h('span', { class: `item-trait${mark}`, style: `--c:${TRAITS[def.trait].color}` }, TRAITS[def.trait].name),
   );
+}
+
+export function qualityBadge(q: Quality, known: boolean) {
+  return h('span', { class: `qbadge q${known ? q : 0}` }, known ? QUALITY[q].name : '質？');
 }
 
 export function section(title: string, ...children: (Node | null)[]) {

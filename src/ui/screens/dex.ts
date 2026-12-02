@@ -59,6 +59,7 @@ register('dex', (app: App, r: { back: Route; tab?: Tab }) => {
             h('b', null, seen ? d.name : '？？？'),
             h('small', null, d.stage ? stageOf(d.stage).name : 'どこでも', '・', TRAITS[d.trait].name),
             seen && d.tip ? h('p', null, d.tip) : null,
+            d.cues ? h('p', { class: 'howto' }, s.cues.includes(id) ? `見分け方：${d.cues.howto}` : '見分け方：まだ知らない（使うと覚える）') : null,
           ),
         );
       })),

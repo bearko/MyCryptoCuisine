@@ -1,26 +1,43 @@
 // 自動プレイ（バランスを測るためのもの。素直な遊び方をまねる）。
+// 朝は市場で仕入れ、夜はかごの素材が尽きるまで一品勝負、ときどき英雄に挑む。
 
-import { COURSES, INGREDIENTS, LINES, STAGES, TECHS, type Course, type StageDef } from './data';
+import { COURSES, INGREDIENTS, LINES, STAGES, TECHS, type Course, type Grade, type StageDef } from './data';
 import {
-  addMonster, bestTech, bossCourse, bossLoot, breed, canBreed, canCook, cook, defaultChildTechs, defaultChildTraits,
-  gainExp, giveItem, giveUnique, judgeOf, levelCap, makeMonster, partyMonsters, recordsFor, rollLoot, rollWild,
-  scoreDish, SCOUT_CHANCE, shareExp, stat, teach, winExp, type Monster, type Rng, type Save,
+  addMonster, basketCap, basketCount, bestTech, bossCourse, bossLoot, breed, buyBasic, buyLot, canBreed, canCook, cook,
+  defaultChildTechs, defaultChildTraits, gainExp, giveUnique, itemKeys, judgeOf, knowsQuality, learnCues, levelCap,
+  makeMonster, opponentGrade, opponentIngredient, parseKey, partyMonsters, recordsFor, rollLoot, rollWild, scoreDish,
+  SCOUT_CHANCE, bestIngredient, shareExp, startMorning, startNight, stat, takeItem, teach, upgradeBasket, winExp,
+  type Judge, type Monster, type Rng, type Save,
 } from './rules';
 
 const power = (m: Monster) => stat(m, 'taste') + stat(m, 'craft');
 
-/** 一品勝負（3 回の審査の合計）。勝てば true。 */
-export function duel(me: Monster, opp: Monster, stage: StageDef, rnd: Rng, pickTech?: (round: number, last: string | null, rep: number) => string) {
+/** 人の腕前のばらつき（完璧 25%・上手 40%・ふつう 30%・失敗 5%） */
+export function humanGrade(rnd: Rng): Grade {
+  const r = rnd();
+  return r < 0.25 ? 'perfect' : r < 0.65 ? 'good' : r < 0.95 ? 'normal' : 'miss';
+}
+
+/** 一品勝負（3 皿の合計）。皿ごとにかごの素材を 1 つ使う。勝てば true。 */
+export function duel(save: Save, me: Monster, opp: Monster, stage: StageDef, rnd: Rng): boolean {
   const judge = judgeOf(stage);
   let a = 0, b = 0, lastA: string | null = null, lastB: string | null = null, repA = 0, repB = 0;
+  const used: string[] = [];
   for (let r = 0; r < 3; r++) {
-    const ta: string = pickTech ? pickTech(r, lastA, repA) : bestTech(me, judge, lastA, repA);
+    const key = bestIngredient(save, judge);
+    if (!key) break;
+    takeItem(save, key);
+    const { id, q } = parseKey(key);
+    used.push(id);
+    const ta: string = bestTech(me, judge, lastA, repA, undefined, id);
     repA = ta === lastA ? repA + 1 : 0; lastA = ta;
-    const tb = bestTech(opp, judge, lastB, repB);
+    const oi = opponentIngredient(stage, rnd);
+    const tb = bestTech(opp, judge, lastB, repB, undefined, oi);
     repB = tb === lastB ? repB + 1 : 0; lastB = tb;
-    a += scoreDish(me, { tech: ta, repeat: repA }, judge, rnd).score;
-    b += scoreDish(opp, { tech: tb, repeat: repB }, judge, rnd).score;
+    a += scoreDish(me, { tech: ta, repeat: repA, ingredient: id, quality: q, grade: humanGrade(rnd) }, judge, rnd).score;
+    b += scoreDish(opp, { tech: tb, repeat: repB, ingredient: oi, quality: 2, grade: opponentGrade(stage, rnd) }, judge, rnd).score;
   }
+  learnCues(save, used);
   return a > b;
 }
 
@@ -42,16 +59,20 @@ export function bossFight(save: Save, stage: StageDef, rnd: Rng): boolean {
   const mine = arrangeCourse(partyMonsters(save));
   const theirs = bossCourse(stage);
   let a = 0, b = 0;
+  const used: string[] = [];
   for (const c of Object.keys(COURSES) as Course[]) {
     const m = mine[c];
-    const tech = bestTech(m, judge, null, 0, c);
-    // 好まれる特性を足せる仕上げの素材があれば 1 つ使う
-    const fin = Object.keys(save.items).find((i) => save.items[i] > 0 && judge.likes.includes(INGREDIENTS[i].trait) && !m.traits.includes(INGREDIENTS[i].trait) && TECHS[tech].trait !== INGREDIENTS[i].trait);
-    if (fin) save.items[fin] -= 1;
-    a += scoreDish(m, { tech, repeat: 0, course: c, finish: fin }, judge, rnd).score;
+    const key = bestIngredient(save, judge);
+    let id: string | undefined;
+    let q: 1 | 2 | 3 | undefined;
+    if (key) { takeItem(save, key); ({ id, q } = parseKey(key)); used.push(id); }
+    const tech = bestTech(m, judge, null, 0, c, id);
+    a += scoreDish(m, { tech, repeat: 0, course: c, ingredient: id, quality: q, grade: humanGrade(rnd) }, judge, rnd).score;
     const bm = theirs[c];
-    b += scoreDish(bm, { tech: bestTech(bm, judge, null, 0, c), repeat: 0, course: c }, judge, rnd).score;
+    const oi = opponentIngredient(stage, rnd);
+    b += scoreDish(bm, { tech: bestTech(bm, judge, null, 0, c, oi), repeat: 0, course: c, ingredient: oi, quality: 2, grade: opponentGrade(stage, rnd, true) }, judge, rnd).score;
   }
+  learnCues(save, used);
   return a > b;
 }
 
@@ -71,12 +92,11 @@ function teachAll(save: Save) {
 }
 
 function tryCook(save: Save, stage: StageDef) {
-  if (save.monsters.length >= 6) return;
+  if (save.monsters.length >= 6 || basketCount(save) < 5) return;
   const tool = save.tools[save.tools.length - 1];
+  const keys = itemKeys(save).flatMap((k) => Array(Math.min(2, save.items[k])).fill(k)).slice(0, 2);
   for (const r of [...save.recipes].reverse()) {
-    const have = Object.keys(save.items).filter((i) => save.items[i] > 0);
-    const ings = have.flatMap((i) => Array(Math.min(2, save.items[i])).fill(i)).slice(0, 2);
-    if (!canCook(save, r, tool, ings)) { cook(save, r, tool, ings, stage.id); return; }
+    if (!canCook(save, r, tool, keys)) { cook(save, r, tool, keys, stage.id); return; }
   }
 }
 
@@ -97,53 +117,82 @@ function tryBreed(save: Save) {
   return false;
 }
 
+function shop(save: Save, stage: StageDef) {
+  const judge = judgeOf(stage);
+  // 余裕があれば、かごを大きくする
+  const next = [150, 400, 900][save.basketLv];
+  if (next !== undefined && save.money > next * 1.6) upgradeBasket(save);
+  const want = (i: number) => {
+    const lot = save.market[i];
+    const known = knowsQuality(save, lot.id);
+    const t = INGREDIENTS[lot.id].trait;
+    return (judge.likes.includes(t) ? 3 : 0) - (judge.dislikes.includes(t) ? 5 : 0) + (known ? (lot.q - 2) * 3 : 0) - lot.price / 10;
+  };
+  while (basketCount(save) < basketCap(save) && save.market.length) {
+    let bi = -1, bv = -Infinity;
+    for (let i = 0; i < save.market.length; i++) {
+      const v = want(i);
+      if (v > bv && save.market[i].price <= save.money) { bv = v; bi = i; }
+    }
+    if (bi < 0 || bv < -2) break;
+    buyLot(save, bi);
+  }
+  // お金が尽きたら基本の素材で 3 皿分だけでも
+  while (basketCount(save) < 3 && !buyBasic(save, 'salt')) { /* 救済 */ }
+}
+
 export interface AutoResult {
   cleared: number[];
   battles: number;
+  days: number;
   perStage: number[];
 }
 
-export function autoplay(save: Save, rnd: Rng, maxBattles = 600): AutoResult {
+export function autoplay(save: Save, rnd: Rng, maxBattles = 800): AutoResult {
   let battles = 0;
   const perStage: number[] = [];
   for (const stage of STAGES) {
-    let n = 0;
-    while (!save.cleared.includes(stage.id) && battles < maxBattles) {
+    let n = 0, days = 0;
+    while (!save.cleared.includes(stage.id) && battles < maxBattles && days < 200) {
+      startMorning(save, stage.id, rnd);
+      days++;
+      shop(save, stage);
       tidyParty(save);
-      const leader = partyMonsters(save)[0];
-      const opp = rollWild(stage, rnd);
-      battles++; n++;
-      if (duel(leader, opp.monster, stage, rnd)) {
-        save.wins++;
-        shareExp(save, leader.uid, winExp(opp.monster));
-        const loot = rollLoot(save, stage, rnd);
-        loot.items.forEach((i) => giveItem(save, i));
-        if (loot.unique) giveUnique(save, loot.unique);
-        if (rnd() < SCOUT_CHANCE && save.monsters.length < 8) {
-          const o = opp.monster;
-          addMonster(save, makeMonster(save, o.line, o.rank, o.level, o.traits, o.techs));
-        }
-        // 戦ったステージで使った手法の記録
-        recordsFor(save, stage.id, leader.techs).forEach((r) => save.records.push(r.id));
-      }
-      teachAll(save);
       tryCook(save, stage);
-      while (tryBreed(save)) { /* 掛け合わせられるだけ */ }
       tidyParty(save);
-      if (save.party.length >= 3 && n % 4 === 0) {
-        if (bossFight(save, stage, rnd)) {
-          save.cleared.push(stage.id);
-          const loot = bossLoot(save, stage, rnd);
-          loot.items.forEach((i) => giveItem(save, i));
-          loot.uniques.forEach((u) => giveUnique(save, u));
-          partyMonsters(save).forEach((m) => gainExp(m, winExp(bossCourse(stage).main)));
+      startNight(save);
+      // 2 晩に 1 回、英雄に挑む
+      if (save.party.length >= 3 && basketCount(save) >= 3 && days % 2 === 0 && bossFight(save, stage, rnd)) {
+        save.cleared.push(stage.id);
+        const loot = bossLoot(save, stage);
+        save.money += loot.money;
+        loot.uniques.forEach((u) => giveUnique(save, u));
+        partyMonsters(save).forEach((m) => gainExp(m, winExp(bossCourse(stage).main) * 2));
+        break;
+      }
+      while (basketCount(save) >= 3 && battles < maxBattles) {
+        tidyParty(save);
+        const leader = partyMonsters(save)[0];
+        const opp = rollWild(stage, rnd);
+        battles++; n++;
+        if (duel(save, leader, opp.monster, stage, rnd)) {
+          save.wins++;
+          shareExp(save, leader.uid, winExp(opp.monster));
+          const loot = rollLoot(save, stage, opp.monster, rnd);
+          save.money += loot.money;
+          if (loot.unique) giveUnique(save, loot.unique);
+          if (rnd() < SCOUT_CHANCE && save.monsters.length < 8) {
+            const o = opp.monster;
+            addMonster(save, makeMonster(save, o.line, o.rank, o.level, o.traits, o.techs));
+          }
+          recordsFor(save, stage.id, leader.techs).forEach((r) => save.records.push(r.id));
         }
+        teachAll(save);
+        while (tryBreed(save)) { /* 掛け合わせられるだけ */ }
       }
     }
     perStage.push(n);
     if (!save.cleared.includes(stage.id)) break;
   }
-  return { cleared: save.cleared, battles, perStage };
+  return { cleared: save.cleared, battles, days: save.day, perStage };
 }
-
-export { addMonster };

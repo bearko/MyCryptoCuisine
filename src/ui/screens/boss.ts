@@ -1,14 +1,16 @@
 // ボスとのコース料理対決（前菜・メイン・デザート）。
 
-import { COURSES, INGREDIENTS, LINES, stageOf, TECHS, type Course, type StageDef } from '../../game/data';
+import { COURSES, GRADES, INGREDIENTS, LINES, QUALITY, stageOf, TECHS, type Course, type Quality, type StageDef } from '../../game/data';
 import {
-  bestTech, bossCourse, bossLoot, gainExp, giveItem, giveUnique, judgeOf, partyMonsters, scoreDish, winExp, type Monster,
+  bestIngredient, bestTech, bossCourse, bossLoot, gainExp, giveUnique, itemKeys, judgeOf, knowsQuality, learnCues, opponentGrade,
+  opponentIngredient, parseKey, partyMonsters, scoreDish, takeItem, winExp, type Monster,
 } from '../../game/rules';
-import { itemTile, monsterName, register, techLabel, topBar, traitChip, traitChips, type App } from '../app';
-import { heroImg, itemImg, monsterImg } from '../assets';
+import { monsterName, register, techLabel, topBar, traitChip, traitChips, type App } from '../app';
+import { heroImg, monsterImg } from '../assets';
 import { playBgm, se } from '../audio';
 import { h, img, modal, mount, wait } from '../dom';
-import { uniqueView } from './battle';
+import { runCooking } from '../cooking';
+import { autoToggle, ingredientPicker, learnedView, uniqueView } from './battle';
 
 const ORDER: Course[] = ['starter', 'main', 'dessert'];
 
@@ -62,10 +64,13 @@ function arrange(app: App, st: StageDef, slots: Monster[]) {
 }
 
 function fight(app: App, st: StageDef, slots: Monster[]) {
+  const s = app.save;
   const judge = judgeOf(st);
   const boss = bossCourse(st);
   let i = 0, a = 0, b = 0;
+  let pick: string | null = null;
   let finish: string | null = null;
+  const usedIngs: string[] = [];
 
   const stageEl = h('div');
   const scoreA = h('b', { class: 'num' }, '0');
@@ -76,27 +81,24 @@ function fight(app: App, st: StageDef, slots: Monster[]) {
     const c = ORDER[i];
     const me = slots[i];
     const them = boss[c];
+    if (!pick || !s.items[pick]) pick = bestIngredient(s, judge);
     finish = null;
-    const fins = Object.keys(app.save.items).filter((k) => app.save.items[k] > 0);
-    const finRow = h('div', { class: 'items small-items' });
     const techRow = h('div', { class: 'techs' });
     const drawTechs = () => techRow.replaceChildren(...me.techs.map((t) => {
       const def = TECHS[t];
-      const p = scoreDish(me, { tech: t, repeat: 0, course: c, finish: finish ?? undefined }, judge, null);
+      const pk = pick ? parseKey(pick) : null;
+      const fk = finish ? parseKey(finish) : null;
+      const p = scoreDish(me, { tech: t, repeat: 0, course: c, ingredient: pk?.id, quality: pk && knowsQuality(s, pk.id) ? pk.q : 2, finish: fk?.id }, judge, null);
       return h('button', { class: 'tech', onclick: () => void play(t) },
         h('b', null, def.name), h('small', null, techLabel(t).replace(def.name, '')),
         traitChip(def.trait, judge.likes.includes(def.trait) ? 'like' : judge.dislikes.includes(def.trait) ? 'dislike' : null),
         h('span', { class: 'est' }, `目安 ${p.score}`),
+        LINES[me.line].fav === t ? h('span', { class: 'badge ok' }, '得意') : null,
       );
     }));
-    const drawFins = () => finRow.replaceChildren(
-      h('button', { class: `item none${finish === null ? ' sel' : ''}`, onclick: () => { finish = null; drawFins(); drawTechs(); } }, h('span', { class: 'item-name' }, '仕上げなし')),
-      ...fins.map((k) => itemTile(k, app.save.items[k], {
-        selected: finish === k, dim: judge.dislikes.includes(INGREDIENTS[k].trait),
-        onclick: () => { finish = finish === k ? null : k; drawFins(); drawTechs(); },
-      })),
-    );
-    drawFins(); drawTechs();
+    const ing = ingredientPicker(s, st, () => pick, (k) => { pick = k; if (k && finish === k && (s.items[k] ?? 0) < 2) finish = null; drawTechs(); });
+    const fin = ingredientPicker(s, st, () => finish, (k) => { finish = k && k === pick && (s.items[k] ?? 0) < 2 ? null : k; drawTechs(); }, true);
+    drawTechs();
     stageEl.replaceChildren(
       h('div', { class: 'round-row' }, h('span', { class: 'round' }, `${i + 1} 皿目：${COURSES[c]}`)),
       h('div', { class: 'arena' },
@@ -104,8 +106,9 @@ function fight(app: App, st: StageDef, slots: Monster[]) {
         h('div', { class: 'vs' }, 'VS'),
         h('div', { class: 'side them' }, img(monsterImg(them.line, them.rank), 'px mon big'), h('b', null, monsterName(them)), traitChips(them.traits, judge.likes, judge.dislikes)),
       ),
-      h('section', { class: 'panel' }, h('h3', null, '仕上げ（素材を 1 つ使う・×1.1 と特性が足される）'), finRow),
-      h('section', { class: 'panel' }, h('h3', null, '調理手法'), techRow),
+      h('section', { class: 'panel' }, h('h3', null, 'この皿に使う素材'), ing.row),
+      h('section', { class: 'panel' }, h('h3', null, '仕上げ（もう 1 つ素材を使う・×1.1 と特性が足される）'), fin.row),
+      h('section', { class: 'panel' }, h('h3', null, '調理手法（選ぶと調理の操作へ）'), techRow, autoToggle()),
     );
   };
 
@@ -113,25 +116,30 @@ function fight(app: App, st: StageDef, slots: Monster[]) {
     const c = ORDER[i];
     const me = slots[i];
     const them = boss[c];
-    if (finish) app.save.items[finish] -= 1;
-    const sa = scoreDish(me, { tech: t, repeat: 0, course: c, finish: finish ?? undefined }, judge, Math.random);
-    const tb = bestTech(them, judge, null, 0, c);
-    const sb = scoreDish(them, { tech: tb, repeat: 0, course: c }, judge, Math.random);
+    let id: string | undefined, q: Quality | undefined;
+    if (pick && takeItem(s, pick)) { ({ id, q } = parseKey(pick)); usedIngs.push(id); }
+    let fid: string | undefined;
+    if (finish && takeItem(s, finish)) { fid = parseKey(finish).id; usedIngs.push(fid); }
+    stageEl.querySelectorAll('.techs, .pickings').forEach((e) => e.replaceChildren(h('p', { class: 'small center' }, '調理中…')));
+    const grade = await runCooking(t, LINES[me.line].fav === t);
+    const sa = scoreDish(me, { tech: t, repeat: 0, course: c, ingredient: id, quality: q, grade, finish: fid }, judge, Math.random);
+    const oi = opponentIngredient(st, Math.random);
+    const tb = bestTech(them, judge, null, 0, c, oi);
+    const sb = scoreDish(them, { tech: tb, repeat: 0, course: c, ingredient: oi, quality: 2, grade: opponentGrade(st, Math.random, true) }, judge, Math.random);
     se('hit', 0.4);
-    stageEl.querySelectorAll('.techs, .small-items').forEach((e) => e.replaceChildren(h('p', { class: 'small center' }, '審査中…')));
-    await wait(600);
+    await wait(400);
     a += sa.score; b += sb.score;
     scoreA.textContent = String(a); scoreB.textContent = String(b);
-    log.prepend(h('p', null, `${COURSES[c]}：あなた ${sa.score}（${TECHS[t].name}${finish ? `＋${INGREDIENTS[finish].name}` : ''}）、${st.boss.name} ${sb.score}（${TECHS[tb].name}）`));
+    log.prepend(h('p', null, `${COURSES[c]}：あなた ${sa.score}（${TECHS[t].name}・${GRADES[grade].name}${id ? `、${INGREDIENTS[id].name}・${QUALITY[q!].name}` : ''}${fid ? `＋${INGREDIENTS[fid].name}` : ''}）、${st.boss.name} ${sb.score}（${TECHS[tb].name}）`));
     i++;
     if (i < 3) drawRound();
     else done();
   }
 
   function done() {
-    const s = app.save;
     const won = a > b;
     const body: Node[] = [];
+    const learned = learnCues(s, usedIngs);
     if (won) {
       se('win');
       const first = !s.cleared.includes(st.id);
@@ -139,18 +147,18 @@ function fight(app: App, st: StageDef, slots: Monster[]) {
       const exp = winExp(boss.main) * 2;
       // 3 体とも皿に出たので、全員に満額
       for (const m of slots) gainExp(m, exp);
-      body.push(h('h3', { class: 'win' }, `${st.boss.name}をうならせた！`), h('p', { class: 'quote' }, '「見事な料理であった」'), h('p', null, `仲間たちは経験値を得た。`));
-      const loot = bossLoot(s, st, Math.random);
-      loot.items.forEach((k) => giveItem(s, k));
-      body.push(h('div', { class: 'loot' }, h('small', null, '手に入れた素材'), loot.items.map((k) => img(itemImg(k), 'px'))));
+      const loot = bossLoot(s, st);
+      s.money += loot.money;
+      body.push(h('h3', { class: 'win' }, `${st.boss.name}をうならせた！`), h('p', { class: 'quote' }, '「見事な料理であった」'), h('p', null, `賞金 ${loot.money} GUM。仲間たちは経験値を得た。`));
       for (const u of loot.uniques) { giveUnique(s, u); body.push(uniqueView(u)); }
       if (first) body.push(h('p', { class: 'up' }, `${st.name}を制覇した！`));
     } else {
       se('lose');
-      body.push(h('h3', { class: 'lose' }, 'まだ届かない……'), h('p', null, `「${st.boss.quote}」`), h('p', null, '好まれる特性を持つ仲間を育て、仕上げの素材も使ってみよう。'));
+      body.push(h('h3', { class: 'lose' }, 'まだ届かない……'), h('p', null, `「${st.boss.quote}」`), h('p', null, '好まれる特性を持つ仲間を育て、上物の素材をとっておき、調理の腕も磨こう。'));
     }
+    body.push(...learnedView(learned));
     app.commit();
-    modal(...body, h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { document.querySelectorAll('.modal-wrap').forEach((e) => e.remove()); app.go({ name: won ? 'map' : 'stage', id: st.id } as any); } }, won ? '地図へ' : '拠点へ')));
+    modal(...body, h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { document.querySelectorAll('.modal-wrap').forEach((e) => e.remove()); app.go(won ? { name: 'map' } : { name: 'stage', id: st.id }); } }, won ? '地図へ' : '屋台へ戻る')));
   }
 
   mount(app.root,

@@ -19,7 +19,15 @@ export const dishImg = (line: LineId, rank: number) => cat.dishes[line][rank - 1
 export const dishName = (line: LineId, rank: number) => cat.dishes[line][rank - 1].name;
 /** 料理モンスター（精霊）の絵 */
 export const monsterImg = (line: LineId, rank: number) => `monsters/${line}_r${rank}.png`;
-export const itemImg = (id: string) => (INGREDIENTS[id]?.mch ? cat.itemArt[id] : `items/${id}.png`);
+/** 素材の絵。質ごとの絵がある素材は質に合わせる（上物はもとの絵）。 */
+export function itemImg(id: string, q: number = 3): string {
+  const def = INGREDIENTS[id];
+  if (def?.qArt && q < 3) return `items/q/${id}_${q}.png`;
+  if (def?.qArt && q === 3 && !def.mch) return `items/q/${id}_3.png`;
+  return def?.mch ? cat.itemArt[id] : `items/${id}.png`;
+}
+/** 質ごとの絵がない素材は、色味で質を表す（仮） */
+export const itemQClass = (id: string, q: number) => (INGREDIENTS[id]?.qArt || q === 3 ? '' : q === 2 ? ' q2' : ' q1');
 export const heroImg = (heroId: number) => cat.heroes[heroId].img;
 export const shadowImg = (name: string) => cat.shadows[name];
 export const bgImg = (key: string) => cat.backgrounds[key];

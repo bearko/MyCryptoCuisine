@@ -1,6 +1,6 @@
 // セーブ（ブラウザの localStorage）。
 
-import { newSave, type Save } from '../game/rules';
+import { migrate, newSave, type Save } from '../game/rules';
 
 const KEY = 'mycryptocuisine.save.v1';
 
@@ -12,8 +12,7 @@ export function loadSave(): Save | null {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
-    const s = JSON.parse(raw) as Save;
-    return s.v === 1 ? s : null;
+    return migrate(JSON.parse(raw));
   } catch {
     return null;
   }

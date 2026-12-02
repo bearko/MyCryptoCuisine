@@ -272,3 +272,50 @@ h1, h2, h3 { font-family: var(--dot); font-weight: 400; }
 @keyframes popin { from { transform: scale(0.2) rotate(-10deg); opacity: 0; } }
 .toast { position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%); background: var(--wood2); color: #f6ecd6; padding: 8px 16px; border-radius: 999px; font-size: 13px; z-index: 60; transition: opacity 0.4s; max-width: 90vw; }
 .toast.out { opacity: 0; }
+
+/* ---------------------------------------------------------------- 市場と質 */
+.qbadge { font-size: 10px; border-radius: 4px; padding: 0 4px; margin-top: 2px; background: #ddd; color: #555; }
+.qbadge.q3 { background: #f3d36b; color: #5a3a00; font-weight: 700; }
+.qbadge.q2 { background: #e8e0cc; color: var(--ink2); }
+.qbadge.q1 { background: #d9c7c0; color: #6b3b33; }
+.qbadge.q0 { background: #efe6d6; color: #9a8a70; }
+.item img.q2 { filter: saturate(0.75); }
+.item img.q1 { filter: saturate(0.45) brightness(0.88) sepia(0.25); }
+.item-trait.like { background: var(--c); color: #fff; }
+.item-trait.dislike { border-style: dashed; color: #8b1e14; }
+.status-bar { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 8px 12px; background: var(--paper2); border-bottom: 1px solid var(--line); font-size: 13px; }
+.status-bar b { font-family: var(--dot); font-weight: 400; font-size: 16px; }
+.phase { font-family: var(--dot); border-radius: 999px; padding: 2px 10px; color: #fff; }
+.phase.morning { background: #e0a030; }
+.phase.night { background: #3a3a6a; }
+.stalls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 0 12px; }
+.lot { display: grid; grid-template-columns: 64px 1fr; gap: 4px 8px; align-items: center; text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 6px 8px; box-shadow: 0 2px 0 var(--line); }
+.lot img { width: 64px; height: 64px; grid-row: span 3; }
+.lot b { font-family: var(--dot); font-weight: 400; }
+.lot .cue { font-size: 11px; color: var(--ink2); grid-column: 1 / -1; line-height: 1.4; }
+.lot .cue.unknown { color: #a89878; }
+.lot .price { font-family: var(--dot); color: var(--accent); }
+.lot:disabled { opacity: 0.5; }
+.basket { display: flex; flex-wrap: wrap; gap: 4px; }
+.basket img { width: 36px; height: 36px; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+.night-scene { background: linear-gradient(#1d1b3a, #3b2416); color: #f3e6cc; padding: 16px 12px; text-align: center; }
+.night-scene p { font-size: 13px; }
+.pickings { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0; }
+.pickings .item { min-width: 76px; }
+.auto-toggle { font-size: 12px; display: flex; align-items: center; gap: 6px; justify-content: center; padding: 6px; color: var(--ink2); }
+
+/* ---------------------------------------------------------------- 調理の操作 */
+.cook-wrap { position: fixed; inset: 0; z-index: 70; background: rgba(10, 6, 2, 0.8); display: grid; place-items: center; padding: 12px; touch-action: none; }
+.cook-box { background: var(--wood2); border: 3px solid var(--gold); border-radius: 16px; padding: 10px; width: min(360px, 100%); color: #f6ecd6; text-align: center; position: relative; }
+.cook-title b { font-family: var(--dot); font-weight: 400; font-size: 24px; color: var(--gold); }
+.cook-hint { font-size: 13px; min-height: 3em; }
+.cook-canvas { width: 100%; height: auto; border-radius: 10px; touch-action: none; display: block; }
+.cook-result { position: absolute; left: 0; right: 0; top: 45%; font-family: var(--dot); font-size: 44px; opacity: 0; transform: scale(0.5); transition: 0.2s; text-shadow: 3px 3px 0 #000; pointer-events: none; }
+.cook-result.show { opacity: 1; transform: scale(1); }
+.cook-result.perfect { color: #ffd25a; }
+.cook-result.good { color: #9fe08a; }
+.cook-result.normal { color: #f6ecd6; }
+.cook-result.miss { color: #ff7a6a; }
+.stage-card.here { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset, 0 2px 0 var(--line); }
+.sc-here { position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: #fff; background: var(--accent); border-radius: 6px; padding: 1px 6px; }
+.howto { color: var(--accent); }

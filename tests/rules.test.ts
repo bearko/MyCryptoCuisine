@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES } from '../src/game/data';
 import {
-  addMonster, breed, canBreed, childRank, cook, gainExp, giveItem, giveUnique, levelCap, makeMonster, newSave,
+  addItem, addMonster, breed, canBreed, childRank, cook, gainExp, giveUnique, levelCap, makeMonster, newSave,
   recordsFor, scoreDish, stat,
 } from '../src/game/rules';
 
@@ -10,9 +10,9 @@ describe('はじめの状態', () => {
     const s = newSave();
     expect(s.monsters).toHaveLength(1);
     expect(s.monsters[0].line).toBe('pancake');
-    const r = cook(s, 'r_pancake', 't_pot', ['flour', 'flour'], null);
+    const r = cook(s, 'r_pancake', 't_pot', ['flour@2', 'flour@2'], null);
     expect(r.monster.line).toBe('pancake');
-    expect(s.items.flour).toBe(0);
+    expect(s.items['flour@2']).toBeUndefined();
     expect(s.party).toHaveLength(2);
   });
 });
@@ -66,9 +66,9 @@ describe('成長と掛け合わせ', () => {
 describe('伝来の記録', () => {
   it('唐辛子を朝鮮王朝の宮廷で使うと記録が開き、レベルのおまけが付く', () => {
     const s = newSave();
-    giveItem(s, 'chili');
+    addItem(s, 'chili', 2);
     expect(recordsFor(s, 1, ['chili'])).toHaveLength(1);
-    const r = cook(s, 'r_pancake', 't_pot', ['chili', 'flour'], 1);
+    const r = cook(s, 'r_pancake', 't_pot', ['chili@2', 'flour@2'], 1);
     expect(r.records.map((x) => x.id)).toEqual(['chili_korea']);
     expect(r.monster.level).toBe(3);
     expect(s.records).toContain('chili_korea');
@@ -79,5 +79,52 @@ describe('伝来の記録', () => {
       giveUnique(s, { kind: 'tool', id: 't_pot' });
       expect(st.shadows).toHaveLength(5);
     }
+  });
+});
+
+describe('朝の市場と素材の質', () => {
+  it('市場で買うとかごに入り、お金が減る。かごがいっぱいなら買えない', async () => {
+    const { startMorning, buyLot, basketCount, basketCap } = await import('../src/game/rules');
+    const s = newSave();
+    startMorning(s, 1, () => 0.5);
+    expect(s.market.length).toBe(10);
+    const before = s.money;
+    const price = s.market[0].price;
+    expect(buyLot(s, 0)).toBeNull();
+    expect(s.money).toBe(before - price);
+    s.money = 9999;
+    while (basketCount(s) < basketCap(s)) buyLot(s, 0);
+    expect(buyLot(s, 0)).toBe('かごがいっぱいです');
+  });
+  it('朝、かごが 3 つに満たなければ、まかないの素材がもらえる（行き詰まらない）', async () => {
+    const { startMorning, basketCount } = await import('../src/game/rules');
+    const s = newSave();
+    s.items = {};
+    const n = startMorning(s, 1, Math.random);
+    expect(n).toBe(3);
+    expect(basketCount(s)).toBe(3);
+  });
+  it('上物・出来ばえ完璧は点が上がり、いまいち・失敗は下がる', async () => {
+    const { scoreDish } = await import('../src/game/rules');
+    const m = newSave().monsters[0];
+    const j = { likes: [], dislikes: [] };
+    const base = scoreDish(m, { tech: 'yaku', repeat: 0, ingredient: 'rice', quality: 2, grade: 'normal' }, j, null).score;
+    expect(scoreDish(m, { tech: 'yaku', repeat: 0, ingredient: 'rice', quality: 3, grade: 'perfect' }, j, null).score).toBeGreaterThan(base);
+    expect(scoreDish(m, { tech: 'yaku', repeat: 0, ingredient: 'rice', quality: 1, grade: 'miss' }, j, null).score).toBeLessThan(base);
+  });
+  it('使った素材の見分け方を覚える', async () => {
+    const { learnCues, knowsQuality } = await import('../src/game/rules');
+    const s = newSave();
+    expect(knowsQuality(s, 'pear')).toBe(false);
+    expect(learnCues(s, ['pear', 'flour'])).toEqual(['pear']);
+    expect(knowsQuality(s, 'pear')).toBe(true);
+  });
+  it('古いセーブを読みこめる', async () => {
+    const { migrate } = await import('../src/game/rules');
+    const old = { ...newSave(), v: 1, items: { flour: 2, pear: 1 } };
+    const s = migrate(old)!;
+    expect(s.v).toBe(2);
+    expect(s.items).toEqual({ 'flour@2': 2, 'pear@2': 1 });
+    expect(s.money).toBeGreaterThan(0);
   });
 });
